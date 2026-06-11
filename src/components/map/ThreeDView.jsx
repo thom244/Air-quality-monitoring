@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import { aqiColor, gasToAqi } from "@/lib/sensorUtils";
 
-// Convert lat/lon to tile pixel coordinates
 function latLonToTile(lat, lon, zoom) {
   const n = Math.pow(2, zoom);
   const x = ((lon + 180) / 360) * n;
@@ -32,11 +31,9 @@ export default function ThreeDView({ points }) {
     const W = container.clientWidth;
     const H = container.clientHeight;
 
-    // --- Scene setup ---
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(W, H);
     renderer.setPixelRatio(window.devicePixelRatio);
-    renderer.shadowMap.enabled = true;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -51,14 +48,11 @@ export default function ThreeDView({ points }) {
     controls.maxDistance = 600;
     controls.maxPolarAngle = Math.PI / 2.05;
 
-    // --- Lighting ---
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
     const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
     dirLight.position.set(50, 100, 50);
-    dirLight.castShadow = true;
     scene.add(dirLight);
 
-    // --- Compute bounds ---
     const lats = points.map((p) => p.latitude);
     const lons = points.map((p) => p.longitude);
     const minLat = Math.min(...lats);
@@ -73,12 +67,10 @@ export default function ThreeDView({ points }) {
 
     const centerTile = latLonToTile(centerLat, centerLon, ZOOM);
 
-    // How many tiles to show
     const TILES_HALF = 3;
-    const mapSize = (TILES_HALF * 2 + 1) * TILE_SIZE; // in px
-    const SCALE = 200 / mapSize; // map spans ~200 world units
+    const mapSize = (TILES_HALF * 2 + 1) * TILE_SIZE;
+    const SCALE = 200 / mapSize;
 
-    // --- Load map tiles ---
     const tileGroup = new THREE.Group();
     scene.add(tileGroup);
 
@@ -107,16 +99,14 @@ export default function ThreeDView({ points }) {
       }
     }
 
-    // --- Altitudes ---
     const altitudes = points.map((p) => p.altitude || 0).filter((a) => a > 0);
     const minAlt = altitudes.length ? Math.min(...altitudes) : 0;
     const maxAlt = altitudes.length ? Math.max(...altitudes) : 1;
     const altRange = maxAlt - minAlt || 1;
-    const MAX_BAR_HEIGHT = 60;
+    const MAX_FLOAT_HEIGHT = 60;
 
-    // --- Bars ---
-    const barGroup = new THREE.Group();
-    scene.add(barGroup);
+    const cubeGroup = new THREE.Group();
+    scene.add(cubeGroup);
 
     points.forEach((p) => {
       const pt = latLonToTile(p.latitude, p.longitude, ZOOM);
@@ -127,36 +117,25 @@ export default function ThreeDView({ points }) {
       const normalizedAlt = altitudes.length
         ? (alt - minAlt) / altRange
         : 0.3;
-      const barH = Math.max(2, normalizedAlt * MAX_BAR_HEIGHT);
+      const floatY = Math.max(2, normalizedAlt * MAX_FLOAT_HEIGHT);
 
       const aqi = gasToAqi(p.gas);
       const colorHex = aqiColor(aqi);
       const color = hexToThreeColor(colorHex);
 
-      const BAR_W = 1.2;
-      const geo = new THREE.BoxGeometry(BAR_W, barH, BAR_W);
-
-      // Slightly darker shade for sides
-      const topMat = new THREE.MeshLambertMaterial({ color });
-      const sideMat = new THREE.MeshLambertMaterial({
-        color: color.clone().multiplyScalar(0.75),
-      });
-
-      const materials = [sideMat, sideMat, topMat, topMat, sideMat, sideMat];
-      const mesh = new THREE.Mesh(geo, materials);
-      mesh.position.set(wx, barH / 2, wz);
-      mesh.castShadow = true;
-      mesh.receiveShadow = false;
-      barGroup.add(mesh);
+      const cubeSize = (2.5 + (aqi || 50) / 100 * 3) / 3;
+      const geo = new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize);
+      const mat = new THREE.MeshLambertMaterial({ color });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(wx, floatY, wz);
+      cubeGroup.add(mesh);
     });
 
-    // --- Camera initial position ---
     camera.position.set(0, 80, 120);
     camera.lookAt(0, 0, 0);
     controls.target.set(0, 0, 0);
     controls.update();
 
-    // --- Resize handler ---
     const onResize = () => {
       const w = container.clientWidth;
       const h = container.clientHeight;
@@ -166,7 +145,6 @@ export default function ThreeDView({ points }) {
     };
     window.addEventListener("resize", onResize);
 
-    // --- Render loop ---
     let animId;
     const animate = () => {
       animId = requestAnimationFrame(animate);

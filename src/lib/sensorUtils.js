@@ -21,7 +21,7 @@ export function gasToAqi(gas) {
   if (!gas || gas <= 0) return null;
 
   // Calibrated to your actual sensor range
-  const MIN_GAS = 10000;   // bad air (low resistance)
+  const MIN_GAS = 70000;   // bad air (low resistance)
   const MAX_GAS = 220000;  // clean air (high resistance)
 
   const clamped = Math.max(MIN_GAS, Math.min(MAX_GAS, gas));

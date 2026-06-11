@@ -18,7 +18,7 @@ export async function fetchSensorData({ from, to }) {
     .gte("received_at", from.toISOString())
     .lte("received_at", to.toISOString())
     .order("received_at", { ascending: false })
-    .limit(5000);
+    .limit(100000);
 
   if (error) throw new Error(`Supabase error: ${error.message}`);
   return data;
